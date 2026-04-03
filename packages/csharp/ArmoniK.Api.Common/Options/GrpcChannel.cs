@@ -1,19 +1,12 @@
 // This file is part of the ArmoniK project
 //
-// Copyright (C) ANEO, 2021-2022. All rights reserved.
-//   W. Kirschenmann   <wkirschenmann@aneo.fr>
-//   J. Gurhem         <jgurhem@aneo.fr>
-//   D. Dubuc          <ddubuc@aneo.fr>
-//   L. Ziane Khodja   <lzianekhodja@aneo.fr>
-//   F. Lemaitre       <flemaitre@aneo.fr>
-//   S. Djebbar        <sdjebbar@aneo.fr>
-//   J. Fonseca        <jfonseca@aneo.fr>
+// Copyright (C) ANEO, 2021-2026. All rights reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License")
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
 //
-//         http://www.apache.org/licenses/LICENSE-2.0
+//     http://www.apache.org/licenses/LICENSE-2.0
 //
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -55,4 +48,26 @@ public class GrpcChannel
   ///   Keep-alive timeout
   /// </summary>
   public TimeSpan KeepAliveTimeOut { get; set; }
+
+  /// <summary>
+  ///   Maximum number of gRPC retry attempts for transient failures (Unavailable, Internal).
+  ///   Set to 0 or 1 to disable native gRPC retries.
+  ///   See: https://learn.microsoft.com/en-us/aspnet/core/grpc/retries
+  /// </summary>
+  public int RetryMaxAttempts { get; set; } = 5;
+
+  /// <summary>
+  ///   Initial backoff delay before the first retry attempt.
+  /// </summary>
+  public TimeSpan RetryInitialBackoff { get; set; } = TimeSpan.FromSeconds(1);
+
+  /// <summary>
+  ///   Maximum backoff delay between retry attempts.
+  /// </summary>
+  public TimeSpan RetryMaxBackoff { get; set; } = TimeSpan.FromSeconds(10);
+
+  /// <summary>
+  ///   Multiplier applied to the backoff after each retry attempt.
+  /// </summary>
+  public double RetryBackoffMultiplier { get; set; } = 2;
 }

@@ -1,19 +1,12 @@
 // This file is part of the ArmoniK project
 //
-// Copyright (C) ANEO, 2021-2022. All rights reserved.
-//   W. Kirschenmann   <wkirschenmann@aneo.fr>
-//   J. Gurhem         <jgurhem@aneo.fr>
-//   D. Dubuc          <ddubuc@aneo.fr>
-//   L. Ziane Khodja   <lzianekhodja@aneo.fr>
-//   F. Lemaitre       <flemaitre@aneo.fr>
-//   S. Djebbar        <sdjebbar@aneo.fr>
-//   J. Fonseca        <jfonseca@aneo.fr>
+// Copyright (C) ANEO, 2021-2026. All rights reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License")
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
 //
-//         http://www.apache.org/licenses/LICENSE-2.0
+//     http://www.apache.org/licenses/LICENSE-2.0
 //
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -163,6 +156,206 @@ public class WorkerServerTest
     Environment.SetEnvironmentVariable($"{nameof(ComputePlane)}__{nameof(ComputePlane.AgentChannel)}__{nameof(ComputePlane.AgentChannel.Address)}",
                                        "/tmp/agent.sock");
     var app = WorkerServer.Create<TestService>();
+    return Task.CompletedTask;
+  }
+
+  [Test]
+  public Task BuildServerRetryDefaultsShouldApplyWhenNotConfigured()
+  {
+    var collection = new List<KeyValuePair<string, string>>
+                     {
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.Address)}",
+                           "/tmp/worker.sock"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.SocketType)}",
+                           GrpcSocketType.UnixDomainSocket.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.Address)}",
+                           "/tmp/agent.sock"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.SocketType)}",
+                           GrpcSocketType.UnixDomainSocket.ToString()),
+                     };
+
+    var app = WorkerServer.Create<TestService>((_,
+                                                configuration) =>
+                                               {
+                                                 foreach (var pair in collection)
+                                                 {
+                                                   configuration[pair.Key] = pair.Value;
+                                                 }
+                                               });
+
+    var computePlane = app.Services.GetRequiredService<ComputePlane>();
+
+    // Verify default retry options are applied when not explicitly configured
+    Assert.AreEqual(5,
+                    computePlane.WorkerChannel.RetryMaxAttempts);
+    Assert.AreEqual(TimeSpan.FromSeconds(1),
+                    computePlane.WorkerChannel.RetryInitialBackoff);
+    Assert.AreEqual(TimeSpan.FromSeconds(10),
+                    computePlane.WorkerChannel.RetryMaxBackoff);
+    Assert.AreEqual(2.0,
+                    computePlane.WorkerChannel.RetryBackoffMultiplier);
+
+    Assert.AreEqual(5,
+                    computePlane.AgentChannel.RetryMaxAttempts);
+    Assert.AreEqual(TimeSpan.FromSeconds(1),
+                    computePlane.AgentChannel.RetryInitialBackoff);
+    Assert.AreEqual(TimeSpan.FromSeconds(10),
+                    computePlane.AgentChannel.RetryMaxBackoff);
+    Assert.AreEqual(2.0,
+                    computePlane.AgentChannel.RetryBackoffMultiplier);
+
+    return Task.CompletedTask;
+  }
+
+  [Test]
+  public Task BuildServerRetryCustomValuesShouldBeApplied()
+  {
+    var collection = new List<KeyValuePair<string, string>>
+                     {
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.Address)}",
+                           "/tmp/worker.sock"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.SocketType)}",
+                           GrpcSocketType.UnixDomainSocket.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryMaxAttempts)}",
+                           "10"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryInitialBackoff)}",
+                           TimeSpan.FromMilliseconds(500)
+                                   .ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryMaxBackoff)}",
+                           TimeSpan.FromSeconds(30)
+                                   .ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryBackoffMultiplier)}",
+                           "3"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.Address)}",
+                           "/tmp/agent.sock"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.SocketType)}",
+                           GrpcSocketType.UnixDomainSocket.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryMaxAttempts)}",
+                           "10"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryInitialBackoff)}",
+                           TimeSpan.FromMilliseconds(500)
+                                   .ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryMaxBackoff)}",
+                           TimeSpan.FromSeconds(30)
+                                   .ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryBackoffMultiplier)}",
+                           "3"),
+                     };
+
+    var app = WorkerServer.Create<TestService>((_,
+                                                configuration) =>
+                                               {
+                                                 foreach (var pair in collection)
+                                                 {
+                                                   configuration[pair.Key] = pair.Value;
+                                                 }
+                                               });
+
+    var computePlane = app.Services.GetRequiredService<ComputePlane>();
+
+    Assert.AreEqual(10,
+                    computePlane.WorkerChannel.RetryMaxAttempts);
+    Assert.AreEqual(TimeSpan.FromMilliseconds(500),
+                    computePlane.WorkerChannel.RetryInitialBackoff);
+    Assert.AreEqual(TimeSpan.FromSeconds(30),
+                    computePlane.WorkerChannel.RetryMaxBackoff);
+    Assert.AreEqual(3.0,
+                    computePlane.WorkerChannel.RetryBackoffMultiplier);
+
+    Assert.AreEqual(10,
+                    computePlane.AgentChannel.RetryMaxAttempts);
+    Assert.AreEqual(TimeSpan.FromMilliseconds(500),
+                    computePlane.AgentChannel.RetryInitialBackoff);
+    Assert.AreEqual(TimeSpan.FromSeconds(30),
+                    computePlane.AgentChannel.RetryMaxBackoff);
+    Assert.AreEqual(3.0,
+                    computePlane.AgentChannel.RetryBackoffMultiplier);
+
+    return Task.CompletedTask;
+  }
+
+  [Test]
+  public Task BuildServerRetryDisabledShouldBeApplied()
+  {
+    var collection = new List<KeyValuePair<string, string>>
+                     {
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.Address)}",
+                           "/tmp/worker.sock"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.SocketType)}",
+                           GrpcSocketType.UnixDomainSocket.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryMaxAttempts)}",
+                           "0"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.Address)}",
+                           "/tmp/agent.sock"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.SocketType)}",
+                           GrpcSocketType.UnixDomainSocket.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryMaxAttempts)}",
+                           "1"),
+                     };
+
+    var app = WorkerServer.Create<TestService>((_,
+                                                configuration) =>
+                                               {
+                                                 foreach (var pair in collection)
+                                                 {
+                                                   configuration[pair.Key] = pair.Value;
+                                                 }
+                                               });
+
+    var computePlane = app.Services.GetRequiredService<ComputePlane>();
+
+    Assert.AreEqual(0,
+                    computePlane.WorkerChannel.RetryMaxAttempts);
+    Assert.AreEqual(1,
+                    computePlane.AgentChannel.RetryMaxAttempts);
+
+    return Task.CompletedTask;
+  }
+
+  [Test]
+  public Task BuildServerRetryDifferentValuesPerChannelShouldBeApplied()
+  {
+    var collection = new List<KeyValuePair<string, string>>
+                     {
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.Address)}",
+                           "http://localhost:10667"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.SocketType)}",
+                           GrpcSocketType.Tcp.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryMaxAttempts)}",
+                           "3"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.WorkerChannel)}:{nameof(ComputePlane.WorkerChannel.RetryBackoffMultiplier)}",
+                           "1.5"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.Address)}",
+                           "http://localhost:10666"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.SocketType)}",
+                           GrpcSocketType.Tcp.ToString()),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryMaxAttempts)}",
+                           "8"),
+                       new($"{nameof(ComputePlane)}:{nameof(ComputePlane.AgentChannel)}:{nameof(ComputePlane.AgentChannel.RetryBackoffMultiplier)}",
+                           "4"),
+                     };
+
+    var app = WorkerServer.Create<TestService>((_,
+                                                configuration) =>
+                                               {
+                                                 foreach (var pair in collection)
+                                                 {
+                                                   configuration[pair.Key] = pair.Value;
+                                                 }
+                                               });
+
+    var computePlane = app.Services.GetRequiredService<ComputePlane>();
+
+    Assert.AreEqual(3,
+                    computePlane.WorkerChannel.RetryMaxAttempts);
+    Assert.AreEqual(1.5,
+                    computePlane.WorkerChannel.RetryBackoffMultiplier);
+
+    Assert.AreEqual(8,
+                    computePlane.AgentChannel.RetryMaxAttempts);
+    Assert.AreEqual(4.0,
+                    computePlane.AgentChannel.RetryBackoffMultiplier);
+
     return Task.CompletedTask;
   }
 

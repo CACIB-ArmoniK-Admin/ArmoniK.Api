@@ -1,19 +1,12 @@
 // This file is part of the ArmoniK project
 //
-// Copyright (C) ANEO, 2021-2022. All rights reserved.
-//   W. Kirschenmann   <wkirschenmann@aneo.fr>
-//   J. Gurhem         <jgurhem@aneo.fr>
-//   D. Dubuc          <ddubuc@aneo.fr>
-//   L. Ziane Khodja   <lzianekhodja@aneo.fr>
-//   F. Lemaitre       <flemaitre@aneo.fr>
-//   S. Djebbar        <sdjebbar@aneo.fr>
-//   J. Fonseca        <jfonseca@aneo.fr>
+// Copyright (C) ANEO, 2021-2026. All rights reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License")
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
 //
-//         http://www.apache.org/licenses/LICENSE-2.0
+//     http://www.apache.org/licenses/LICENSE-2.0
 //
 // Unless required by applicable law or agreed to in writing, software
 // distributed under the License is distributed on an "AS IS" BASIS,
@@ -124,6 +117,14 @@ public static class WorkerServer
                                                                                                                            TimeSpan.FromSeconds(20)),
                                                           KeepAliveTimeOut = workerChannelOptions.GetTimeSpanOrDefault("KeepAliveTimeOut",
                                                                                                                        TimeSpan.FromSeconds(130)),
+                                                          RetryMaxAttempts = workerChannelOptions.GetValue("RetryMaxAttempts",
+                                                                                                           5),
+                                                          RetryInitialBackoff = workerChannelOptions.GetTimeSpanOrDefault("RetryInitialBackoff",
+                                                                                                                          TimeSpan.FromSeconds(1)),
+                                                          RetryMaxBackoff = workerChannelOptions.GetTimeSpanOrDefault("RetryMaxBackoff",
+                                                                                                                      TimeSpan.FromSeconds(10)),
+                                                          RetryBackoffMultiplier = workerChannelOptions.GetValue("RetryBackoffMultiplier",
+                                                                                                                 2.0),
                                                         },
                                         AgentChannel = new GrpcChannel
                                                        {
@@ -134,6 +135,14 @@ public static class WorkerServer
                                                                                                                          TimeSpan.FromSeconds(20)),
                                                          KeepAliveTimeOut = agentChannelOptions.GetTimeSpanOrDefault("KeepAliveTimeOut",
                                                                                                                      TimeSpan.FromSeconds(130)),
+                                                         RetryMaxAttempts = agentChannelOptions.GetValue("RetryMaxAttempts",
+                                                                                                         1),
+                                                         RetryInitialBackoff = agentChannelOptions.GetTimeSpanOrDefault("RetryInitialBackoff",
+                                                                                                                        TimeSpan.FromSeconds(1)),
+                                                         RetryMaxBackoff = agentChannelOptions.GetTimeSpanOrDefault("RetryMaxBackoff",
+                                                                                                                    TimeSpan.FromSeconds(10)),
+                                                         RetryBackoffMultiplier = agentChannelOptions.GetValue("RetryBackoffMultiplier",
+                                                                                                               2.0),
                                                        },
                                         MessageBatchSize = rawComputePlaneOptions.GetValue("MessageBatchSize",
                                                                                            1),
