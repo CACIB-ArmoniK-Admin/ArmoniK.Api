@@ -195,7 +195,7 @@ public class WorkerServerTest
     Assert.AreEqual(2.0,
                     computePlane.WorkerChannel.RetryBackoffMultiplier);
 
-    Assert.AreEqual(5,
+    Assert.AreEqual(1,
                     computePlane.AgentChannel.RetryMaxAttempts);
     Assert.AreEqual(TimeSpan.FromSeconds(1),
                     computePlane.AgentChannel.RetryInitialBackoff);

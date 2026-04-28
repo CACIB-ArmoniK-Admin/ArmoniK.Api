@@ -14,7 +14,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System;
 using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 
 using ArmoniK.Api.Common.Options;
 using ArmoniK.Api.Common.Utils;
@@ -40,8 +43,6 @@ public sealed class GrpcChannelProvider : IAsyncDisposable
   private readonly string                       address_;
   private readonly ILogger<GrpcChannelProvider> logger_;
   private readonly GrpcChannel                  options_;
-  private          NetworkStream?               networkStream_;
-  private          Socket?                      socket_;
 
   /// <summary>
   ///   Instantiate a <see cref="GrpcChannelProvider" /> that creates a gRPC channel
@@ -62,13 +63,6 @@ public sealed class GrpcChannelProvider : IAsyncDisposable
   /// <inheritdoc />
   public async ValueTask DisposeAsync()
   {
-    socket_?.Close();
-    socket_?.Dispose();
-    if (networkStream_ != null)
-    {
-      await networkStream_.DisposeAsync()
-                          .ConfigureAwait(false);
-    }
   }
 
   /// <summary>
@@ -119,15 +113,61 @@ public sealed class GrpcChannelProvider : IAsyncDisposable
            };
   }
 
+  private async Task ConnectWithRetryAsync(Func<CancellationToken, Task> connectAction,
+                                           string                        target,
+                                           CancellationToken             cancellationToken)
+  {
+    var attempt     = 0;
+    var backoff     = options_.RetryInitialBackoff;
+    var maxAttempts = options_.ConnectionMaxRetries;
+
+    while (true)
+    {
+      attempt++;
+      try
+      {
+        await connectAction(cancellationToken)
+          .ConfigureAwait(false);
+        return;
+      }
+      catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (maxAttempts <= 0 || attempt < maxAttempts))
+      {
+        logger_.LogWarning(ex,
+                           "Transport connection attempt {attempt}/{maxAttempts} to {target} failed, retrying in {backoff}",
+                           attempt,
+                           maxAttempts <= 0
+                             ? "∞"
+                             : maxAttempts.ToString(),
+                           target,
+                           backoff);
+
+        await Task.Delay(backoff,
+                         cancellationToken)
+                  .ConfigureAwait(false);
+
+        backoff = TimeSpan.FromMilliseconds(Math.Min(backoff.TotalMilliseconds * options_.RetryBackoffMultiplier,
+                                                     options_.RetryMaxBackoff.TotalMilliseconds));
+      }
+    }
+  }
+
   private ChannelBase BuildWebGrpcChannel(string  address,
-                                                ILogger logger)
+                                          ILogger logger)
   {
     using var _ = logger.LogFunction();
-    return Grpc.Net.Client.GrpcChannel.ForAddress(address,
-                                                  new GrpcChannelOptions
-                                                  {
-                                                    ServiceConfig = BuildServiceConfig(),
-                                                  });
+    var channel = Grpc.Net.Client.GrpcChannel.ForAddress(address,
+                                                         new GrpcChannelOptions
+                                                         {
+                                                           ServiceConfig = BuildServiceConfig(),
+                                                         });
+
+    ConnectWithRetryAsync(ct => channel.ConnectAsync(ct),
+                          address,
+                          CancellationToken.None)
+      .GetAwaiter()
+      .GetResult();
+
+    return channel;
   }
 
   private ChannelBase BuildUnixSocketGrpcChannel(string  address,
@@ -146,33 +186,44 @@ public sealed class GrpcChannelProvider : IAsyncDisposable
                                ConnectCallback = async (_,
                                                         cancellationToken) =>
                                                  {
-                                                   socket_ = new Socket(AddressFamily.Unix,
-                                                                        SocketType.Stream,
-                                                                        ProtocolType.Unspecified);
+                                                   NetworkStream? networkStream = null;
 
-                                                   try
-                                                   {
-                                                     await socket_.ConnectAsync(udsEndPoint,
-                                                                                cancellationToken)
-                                                                  .ConfigureAwait(false);
-                                                     networkStream_ = new NetworkStream(socket_,
-                                                                                        true);
-                                                     return networkStream_;
-                                                   }
-                                                   catch
-                                                   {
-                                                     socket_.Dispose();
-                                                     throw;
-                                                   }
+                                                   await ConnectWithRetryAsync(async ct =>
+                                                                               {
+                                                                                 var socket = new Socket(AddressFamily.Unix,
+                                                                                                         SocketType.Stream,
+                                                                                                         ProtocolType.Unspecified);
+                                                                                 try
+                                                                                 {
+                                                                                   await socket.ConnectAsync(udsEndPoint,
+                                                                                                             ct)
+                                                                                               .ConfigureAwait(false);
+                                                                                   networkStream = new NetworkStream(socket,
+                                                                                                                     true);
+                                                                                 }
+                                                                                 catch
+                                                                                 {
+                                                                                   socket.Dispose();
+                                                                                   throw;
+                                                                                 }
+                                                                               },
+                                                                               address,
+                                                                               cancellationToken)
+                                                                .ConfigureAwait(false);
+
+                                                   return networkStream!;
                                                  },
                              };
 
-    return Grpc.Net.Client.GrpcChannel.ForAddress("http://localhost",
-                                                  new GrpcChannelOptions
-                                                  {
-                                                    HttpHandler   = socketsHttpHandler,
-                                                    ServiceConfig = BuildServiceConfig(),
-                                                  });
+    var channel = Grpc.Net.Client.GrpcChannel.ForAddress("http://localhost",
+                                                          new GrpcChannelOptions
+                                                          {
+                                                            HttpHandler      = socketsHttpHandler,
+                                                            DisposeHttpClient = true,
+                                                            ServiceConfig    = BuildServiceConfig(),
+                                                          });
+
+    return channel;
   }
 
   /// <summary>

@@ -70,4 +70,9 @@ public class GrpcChannel
   ///   Multiplier applied to the backoff after each retry attempt.
   /// </summary>
   public double RetryBackoffMultiplier { get; set; } = 2;
+
+  /// <summary>
+  ///   Maximum number of transport-level connection attempts before giving up.
+  /// </summary>
+  public int ConnectionMaxRetries { get; set; } = 5;
 }

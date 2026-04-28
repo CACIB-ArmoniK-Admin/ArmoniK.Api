@@ -125,6 +125,8 @@ public static class WorkerServer
                                                                                                                       TimeSpan.FromSeconds(10)),
                                                           RetryBackoffMultiplier = workerChannelOptions.GetValue("RetryBackoffMultiplier",
                                                                                                                  2.0),
+                                                          ConnectionMaxRetries = workerChannelOptions.GetValue("ConnectionMaxRetries",
+                                                                               0),
                                                         },
                                         AgentChannel = new GrpcChannel
                                                        {
@@ -143,6 +145,8 @@ public static class WorkerServer
                                                                                                                     TimeSpan.FromSeconds(10)),
                                                          RetryBackoffMultiplier = agentChannelOptions.GetValue("RetryBackoffMultiplier",
                                                                                                                2.0),
+                                                         ConnectionMaxRetries = agentChannelOptions.GetValue("ConnectionMaxRetries",
+                                                                             0),
                                                        },
                                         MessageBatchSize = rawComputePlaneOptions.GetValue("MessageBatchSize",
                                                                                            1),
